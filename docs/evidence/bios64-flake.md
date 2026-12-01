@@ -22,7 +22,8 @@ What the evidence shows, as far as it goes:
 
 - One aligned 32-bit word in guest memory reads as `0x80000000`. In the best-documented failure it is the first
   word of the page that holds `Config.pm` in the guest's page cache, written after that page had been read
-  correctly once. In one probe failure it is a pointer inside perl's own memory (a segfault at `0x80000008`).
+  correctly once. In one probe failure the evidence is consistent with a pointer inside perl's own memory read as
+  `0x80000000` and dereferenced at offset 8 (a segfault at `0x80000008`).
 - It is not memory pressure (`/proc/meminfo` of the failing boot shows 44 MB available, and a failure
   repeats at 256 MB), not the bytes on the disc (the guest's hash differs from `unsquashfs` of the same ISO, and the
   ISO boots cleanly in other jobs) and not one host CPU model (the failures ran on AMD EPYC 9V45,
@@ -30,8 +31,9 @@ What the evidence shows, as far as it goes:
 - It is not tied to the QEMU `-cdrom` IDE path: the probe below attaches the ISO behind AHCI and the failures
   continue.
 - **The evidence does not separate QEMU's TCG emulation from the guest kernel.** Every failure, #46's `uefi` ones
-  included, ran the same guest kernel (`Linux version 6.12.80-i486-monolith`, which the `uefi` boot also runs) under
-  QEMU TCG (the runners have no KVM). The QEMU binary (i386 and x86_64), the CPU model (`-cpu 486` and QEMU's
+  included, ran the same kernel version string (`Linux version 6.12.80-i486-monolith`, which the `uefi` trial and the
+  `bios` logs show) under QEMU TCG (the runners have no KVM). The evidence is the version string only: #46's failures
+  were on B03 PR ISOs whose kernel build was not checked, so the same build or config is not claimed. The QEMU binary (i386 and x86_64), the CPU model (`-cpu 486` and QEMU's
   default), the RAM (64, 256 and 512 MB), the CD-ROM controller (PIIX IDE, ich9-ahci) and the host CPU differ
   between failures. The kernel is this repository's, so the owner's reading that the cause is outside the
   repository is a decision, and the evidence does not prove it.
@@ -84,7 +86,8 @@ in `uefi`. The failing step is the same one (`guestbook.cgi`, after a passing `C
   `Config.pm`'s fragment block and its neighbours; the same offset in all 1034 fragment blocks; ISO pieces of
   512 to 4096 bytes over the start of `Config.pm`; all-zero fills.
 - **Second run.** It fails the same way (exit 255). `CGI.pm param()`, which loads the same `Config.pm` through
-  `if.pm` and `deprecate.pm`, passed earlier in the same boot: the page was read correctly, then changed, and stayed wrong.
+  `if.pm` and `deprecate.pm`, passed earlier in the same boot. That is an inference: either the page was read correctly and then changed, or it was
+  evicted and read again wrongly; both fit the evidence. It stayed wrong.
 - **`dmesg` tail and the whole serial log.** No SQUASHFS, I/O, ata error or OOM line. The CD-ROM is ata2, PATA,
   MWDMA2, with bus-master DMA, on the PIIX IDE controller (`-cdrom`).
 - **Runner CPU.** AMD EPYC 9V45 96-Core Processor.
@@ -108,12 +111,12 @@ The probe ran 20 boots (rows 48 to 67, two ISOs) in the same hour as dispatches 
   It is not a perl check and there is no file evidence; the cause is not shown.
 - [46555902145 boot 3](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331408686) (Intel Xeon 6975P-C): `guestbook.cgi` exit 139, `Segmentation fault`; `dmesg`:
   `perl[382]: segfault at 80000008 ip 0822776a sp bfc2e520 error 4 in perl[1df76a,8049000+206000]`. All nine hashes equal the
-  disc and the second run exits 0. A pointer in perl's own memory read as `0x80000000` (fault address `0x80000000 + 8`): the
-  same word, in anonymous process memory rather than a file page.
+  disc and the second run exits 0. This is an inference from the fault address: it is consistent with a pointer in perl's own
+  memory read as `0x80000000` and dereferenced at offset 8 (`0x80000000 + 8`), the same word in anonymous process memory
+  rather than a file page.
 - [46555902145 boot 5](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331409760) (Intel Xeon 6975P-C): as boot 3 of 46555884168 (`Config.pm` `53d17bb9…`, second run exit 255, MemAvailable 37896 kB).
 
-What this shows: the overwrite does not need the PIIX bus-master DMA path, so an earlier reading of `0x80000000` as an
-IDE PRD-table dword is refuted for the `-cdrom` failure, and it is not confined to the page cache (the segfault). What it
+What this shows: the fault does not need the PIIX bus-master DMA path, and it is not confined to the page cache (the segfault). What it
 does not show: whether QEMU's TCG or the guest kernel writes the word. No further option was tried, per the
 owner's decision. The failure rates are not proof: 1 in 41 boots for the `-cdrom` harness with changes 1 to 4 (the trial
 and 40 boots), 4 in 20 for the AHCI probe.
@@ -234,8 +237,7 @@ disc, rc1's `Config.pm` has the same sha256 as every main ISO's (`b5b9bc41…`).
 |---|---|---|---|---|
 | 44974000559 a1 | [137060043982](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137060043982) | bios (64) | not recorded (only attempt 2's artifact is served) | **fail**: `CGI.pm param()` exit 5, "Can't locate XSLoader.pm" at File/Temp.pm line 150; `dmesg`: `SQUASHFS error: zlib decompression failed, data probably corrupt`, `Failed to read block 0xa0cf929: -5`, `Unable to read inode 0x78c40245`, repeated during the second run, which fails the same way (exit 5); the six hashes equal the disc |
 | 44974000559 a2 | [137061866651](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137061866651) | bios (64) | AMD EPYC 7763 64-Core Processor | pass |
-| 45334712846 a1 | [138244345991](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244345991) | bios (64) | not recorded (only attempt 2's artifact is served) | pass |
-| 45334712846 a2 | [138248271509](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138248271509) | bios (64) | AMD EPYC 7763 64-Core Processor | pass |
+| 45334712846 a1 | [138244345991](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244345991) | bios (64) | AMD EPYC 7763 64-Core Processor (from `art-45334712846-bios64m`) | pass; attempt 2 lists this job carried over (job 138248271509, a byte-identical log), so it is one boot |
 | 45341765946 a1 | [138267504553](https://github.com/tuckermclean/themonolith/actions/runs/45341765946/job/138267504553) | bios (64) | Intel(R) Xeon(R) 6975P-C | pass |
 | 45334712846 a1 | [138244346049](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244346049) | bios (256) | not recorded (attempt 2's artifact: Intel(R) Xeon(R) 6975P-C) | **fail** (the owner's addition): see below |
 
@@ -248,7 +250,7 @@ repeats on a second run points away from memory pressure and toward the bytes th
 one in the 64 MB failure above, on a different ISO, build and day.
 
 rc1's `bios (64)` failure shows a different message, a zlib error in squashfs. A stray write into a buffer that is still
-compressed gives that error instead; the evidence does not show that this is the same fault.
+compressed could give that error; the evidence does not show that this is the same fault.
 
 ## Upstream QEMU report (to be filed by the owner)
 
@@ -263,12 +265,12 @@ Not filed by this node. To file at https://gitlab.com/qemu-project/qemu/-/issues
   `-device ich9-ahci,id=ahci -drive id=cd,if=none,media=cdrom,file=<iso> -device ide-cd,bus=ahci.0,drive=cd`.
 - Guest: Linux 6.12.80 built for i486 (musl, `i486-linux-musl-gcc 15.3.1`), a squashfs root on an ISO9660 CD, perl 5.42.0.
 - Host: GitHub-hosted `ubuntu-24.04` runners, AMD EPYC 7763, 9V45, 9V74 and Intel Xeon 6975P-C, 8573C (not one model).
-  Also seen with `qemu-system-x86_64`, OVMF, QEMU's default CPU and 512 MB (the same guest kernel), in issue #46 of this project.
+  Also seen with `qemu-system-x86_64`, OVMF, QEMU's default CPU and 512 MB (the same kernel version string, 6.12.80-i486-monolith), in issue #46 of this project.
 
 **Symptom.** Shortly after boot, while perl compiles a CGI script, an aligned 32-bit word in guest RAM reads as `0x80000000`.
 Seen as (1) the first four bytes of a page-cache page of a 3207-byte file, which perl then reads as `00 00 00 80` ("Unrecognized
 character \x80 … Config.pm line 1"). The file's hash in the guest differs from the disc's only in those four bytes, and the same file read
-correctly earlier in the same boot; and (2) a pointer inside perl's own memory ("segfault at 80000008 … error 4", a read at
+correctly earlier in the same boot; and (2) what is consistent with a pointer inside perl's own memory read as that word ("segfault at 80000008 … error 4", a read at
 `0x80000000 + 8`). There is no I/O, SQUASHFS, ata or OOM message, and `/proc/meminfo` shows memory free.
 
 **Rate.** Intermittent: 1 in 41 boots with the PIIX IDE `-cdrom`, 4 in 20 with ich9-ahci (one of the 4 failed in another way and its
@@ -283,8 +285,8 @@ cause is not shown). The same ISO boots cleanly many times.
 **Ruled out.** Memory pressure (44 MB available at 64 MB, and it happens at 256 MB); the bytes on the disc (they are the same, the
 guest reads others); the host CPU model; the CD-ROM controller (PIIX IDE and AHCI both fail).
 
-**Open question.** Whether QEMU's TCG emulation or the guest kernel writes the word. The evidence does not separate them: the same
-kernel runs in every failure. Any hint of what writes `0x80000000` (the value is the flags/length dword of a last IDE PRD entry for
+**Open question.** Whether QEMU's TCG emulation or the guest kernel writes the word. The evidence does not separate them: kernel
+version string is the same in every failure. Any hint of what writes `0x80000000` (the value is the flags/length dword of a last IDE PRD entry for
 a 64 KiB transfer, but the AHCI failures show it does not need that path) is welcome.
 
 ## Runs
