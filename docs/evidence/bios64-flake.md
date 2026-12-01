@@ -285,8 +285,8 @@ cause is not shown). The same ISO boots cleanly many times.
 **Ruled out.** Memory pressure (44 MB available at 64 MB, and it happens at 256 MB); the bytes on the disc (they are the same, the
 guest reads others); the host CPU model; the CD-ROM controller (PIIX IDE and AHCI both fail).
 
-**Open question.** Whether QEMU's TCG emulation or the guest kernel writes the word. The evidence does not separate them: kernel
-version string is the same in every failure. Any hint of what writes `0x80000000` (the value is the flags/length dword of a last IDE PRD entry for
+**Open question.** Whether QEMU's TCG emulation or the guest kernel writes the word. The evidence does not separate them: the kernel
+version string is the same in every failure, and that is all that is known of it. Any hint of what writes `0x80000000` (the value is the flags/length dword of a last IDE PRD entry for
 a 64 KiB transfer, but the AHCI failures show it does not need that path) is welcome.
 
 ## Runs
