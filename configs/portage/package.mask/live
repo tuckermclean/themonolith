@@ -2,8 +2,9 @@
 # archived or fetched offline, and it is not a pinned input. Release graphs must resolve to released versions.
 =x11-base/xorg-proto-9999
 =dev-cpp/eigen-3.4.9999
-# Host build tools: ACCEPT_KEYWORDS="*" lets the 9999 ebuild win over the released one in the
-# new tree (the release the builder image carries is older, so portage "upgrades" to git HEAD).
+# Host build tools (build-packages.sh mirrors package.mask to the host): the builder image accepts every keyword
+# on the host (`*/* **`, Dockerfile), so when the new tree's graph upgrades these over the image's released versions,
+# the keyword-less 9999 ebuild sorts highest.
 =dev-build/automake-wrapper-99999999
 =dev-build/libtool-9999
 =dev-libs/elfutils-9999
