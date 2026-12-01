@@ -21,8 +21,8 @@ report in the record."
 What the evidence shows, as far as it goes:
 
 - One aligned 32-bit word in guest memory reads as `0x80000000`. In the best-documented failure it is the first
-  word of the page that holds `Config.pm` in the guest's page cache, written after that page had been read
-  correctly once. In one probe failure the evidence is consistent with a pointer inside perl's own memory read as
+  word of the page that holds `Config.pm` in the guest's page cache. The same file had been read correctly earlier
+  in that boot, so either the page changed after a correct read or it was evicted and read again wrongly. In one probe failure the evidence is consistent with a pointer inside perl's own memory read as
   `0x80000000` and dereferenced at offset 8 (a segfault at `0x80000008`).
 - It is not memory pressure (`/proc/meminfo` of the failing boot shows 44 MB available, and a failure
   repeats at 256 MB), not the bytes on the disc (the guest's hash differs from `unsquashfs` of the same ISO, and the
@@ -31,8 +31,10 @@ What the evidence shows, as far as it goes:
 - It is not tied to the QEMU `-cdrom` IDE path: the probe below attaches the ISO behind AHCI and the failures
   continue.
 - **The evidence does not separate QEMU's TCG emulation from the guest kernel.** Every failure, #46's `uefi` ones
-  included, ran the same kernel version string (`Linux version 6.12.80-i486-monolith`, which the `uefi` trial and the
-  `bios` logs show) under QEMU TCG (the runners have no KVM). The evidence is the version string only: #46's failures
+  included, ran the same kernel version string (`Linux version 6.12.80-i486-monolith`; #46's failing jobs
+  [128588754286](https://github.com/tuckermclean/themonolith/actions/runs/42428425660/job/128588754286) and
+  [128604973309](https://github.com/tuckermclean/themonolith/actions/runs/42428425660/job/128604973309) run `boot-test.py` with
+  `--kernel-version '6.12.80-i486-monolith'`, and in job 128588754286 the `uname -r matches expected kernel` check passes) under QEMU TCG (the runners have no KVM). The evidence is the version string only: #46's failures
   were on B03 PR ISOs whose kernel build was not checked, so the same build or config is not claimed. The QEMU binary (i386 and x86_64), the CPU model (`-cpu 486` and QEMU's
   default), the RAM (64, 256 and 512 MB), the CD-ROM controller (PIIX IDE, ich9-ahci) and the host CPU differ
   between failures. The kernel is this repository's, so the owner's reading that the cause is outside the
@@ -51,7 +53,7 @@ Only the tail of perl's output was reported, because change 1 was not in place y
 `/perl5/5.42.0/File/Temp.pm line 149.` and goes on with `Compilation failed in require at …/parent.pm line 17`,
 `BEGIN failed … CGI/File/Temp.pm line 8`, `… CGI.pm line 5`, `… guestbook.cgi line 20`. The first line of the error was cut off.
 O03's change 1 evidence was already in that log: the guest's `sha256sum` of the six files equals the disc's
-(the same values as every main ISO since), the second run of the command exited 0, and the `dmesg` tail has no
+(the same values as the three main ISOs checked, 45465112644, 45465121626 and 46418947704, which were unpacked with `unsquashfs`), the second run of the command exited 0, and the `dmesg` tail has no
 I/O, SQUASHFS or OOM line. There is no `/proc/meminfo` (change 2 came later). The runner CPU is not recorded.
 
 **Does it have #46's signature?** Attempt 1's cut-off output does not say. The failure of job
@@ -116,7 +118,7 @@ The probe ran 20 boots (rows 48 to 67, two ISOs) in the same hour as dispatches 
   rather than a file page.
 - [46555902145 boot 5](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331409760) (Intel Xeon 6975P-C): as boot 3 of 46555884168 (`Config.pm` `53d17bb9…`, second run exit 255, MemAvailable 37896 kB).
 
-What this shows: the fault does not need the PIIX bus-master DMA path, and it is not confined to the page cache (the segfault). What it
+What this shows: the fault does not need the PIIX bus-master DMA path, and, if the segfault is the same fault, it is not confined to the page cache. What it
 does not show: whether QEMU's TCG or the guest kernel writes the word. No further option was tried, per the
 owner's decision. The failure rates are not proof: 1 in 41 boots for the `-cdrom` harness with changes 1 to 4 (the trial
 and 40 boots), 4 in 20 for the AHCI probe.
@@ -130,7 +132,7 @@ ISO sha256 values are the `sha256sum` of each run's `iso-<run>` artifact (`boot-
 artifact. The runner CPU is the `model name` line of the job's `tool-versions.txt`. Rows 1 to 6 ran in `build.yml`
 (`boot-test / bios (64)`), the rest in `boot-test-repeat.yml` (`bios-64`). All ran QEMU 10.0.13 (Debian
 1:10.0.13+ds-0+deb13u1) and SeaBIOS 1.16.3. Rows 1 to 6 are the only `build.yml` `bios (64)` boots in that
-span: the 19 `build.yml` pull_request runs since 2026-11-20 have no `bios (64)` job (no `full-ci` label).
+span: the 22 `build.yml` pull_request runs since 2026-11-20, to the end of AC-6, have no `bios (64)` job (no `full-ci` label).
 
 | # | Job | Workflow, ISO source | ISO sha256 | Runner CPU | Result | Note |
 |---|---|---|---|---|---|---|
@@ -140,7 +142,7 @@ span: the 19 `build.yml` pull_request runs since 2026-11-20 have no `bios (64)` 
 | 4 | [45465112644 a1](https://github.com/tuckermclean/themonolith/actions/runs/45465112644/job/138708085457) | `build.yml` (main, 4105830), its own ISO | `7e93079262e3aaa4872264b69395cbae9464ad0d5f3bee7e355bd9afbe789f84` | AMD EPYC 7763 64-Core Processor | pass | before O04 |
 | 5 | [45465121626 a1](https://github.com/tuckermclean/themonolith/actions/runs/45465121626/job/138711677369) | `build.yml` (main, 563566f), its own ISO | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | Intel(R) Xeon(R) 6975P-C | pass | before O04 |
 | 6 | [46418947704 a1](https://github.com/tuckermclean/themonolith/actions/runs/46418947704/job/141859400762) | `build.yml` (main, 205b08e), its own ISO | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | AMD EPYC 7763 64-Core Processor | pass | before O04 |
-| 7 | [46510068855 boot 1](https://github.com/tuckermclean/themonolith/actions/runs/46510068855/job/142171271638) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | AMD EPYC 7763 64-Core Processor | pass | O04 changes 1-4; trial dispatch, not counted for AC-6; AC-3's artifact `boot-test-bios-64-46418947704-1` |
+| 7 | [46510068855 boot 1](https://github.com/tuckermclean/themonolith/actions/runs/46510068855/job/142171271638) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | AMD EPYC 7763 64-Core Processor | pass | O04 changes 1-4; trial dispatch, not counted for AC-6; its artifact is `boot-test-bios-64-46418947704-1` |
 | 8 | [46510754153 boot 1](https://github.com/tuckermclean/themonolith/actions/runs/46510754153/job/142173939461) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | Intel(R) Xeon(R) 6975P-C | pass | AC-6 dispatch 1: all 10 pass (count 10) |
 | 9 | [46510754153 boot 2](https://github.com/tuckermclean/themonolith/actions/runs/46510754153/job/142173939482) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | Intel(R) Xeon(R) 6975P-C | pass | AC-6 dispatch 1: all 10 pass (count 10) |
 | 10 | [46510754153 boot 3](https://github.com/tuckermclean/themonolith/actions/runs/46510754153/job/142173939391) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | AMD EPYC 9V74 80-Core Processor | pass | AC-6 dispatch 1: all 10 pass (count 10) |
@@ -204,8 +206,9 @@ span: the 19 `build.yml` pull_request runs since 2026-11-20 have no `bios (64)` 
 
 These are not rows and are left out of the table. The `uefi` trial [46510077857](https://github.com/tuckermclean/themonolith/actions/runs/46510077857/job/142171395032)
 (count 1, ISO of build 46418947704, at 64185c8, Intel(R) Xeon(R) 6975P-C, pass) is a `uefi` boot; its artifact
-`boot-test-uefi-46418947704-1` is AC-3's `uefi` artifact. The rows' `bios-64` trial (row 7) is AC-3's `bios-64` artifact,
-`boot-test-bios-64-46418947704-1`. Attempts of a run that failed before booting, or carried over a job unchanged, are not
+`boot-test-uefi-46418947704-1` is AC-3's `uefi` artifact. AC-3's `bios-64` artifact of an AC-6 run is
+`boot-test-bios-64-46418947704-1` of [run 46555847873](https://github.com/tuckermclean/themonolith/actions/runs/46555847873)
+(AC-6 dispatch 3; local copy `out/node/O04/ci/round2-art/46555847873-1/`). The trial's (row 7) has the same name. Attempts of a run that failed before booting, or carried over a job unchanged, are not
 boots.
 
 ## AC-6: 20 consecutive passes
@@ -230,8 +233,8 @@ still present, this count is not evidence that it is gone.
 ## Related boots (not rows, not counted)
 
 `boot-test-rc1.yml` boots the predecessor's released rc1 ISO (sha256
-`a96006596b13cc09fa951f54aadc0b816765d783e5d0e40895d7d0945edeb27a`), not a `build.yml` ISO, on PR #121's merge ref. On the
-disc, rc1's `Config.pm` has the same sha256 as every main ISO's (`b5b9bc41…`).
+`a96006596b13cc09fa951f54aadc0b816765d783e5d0e40895d7d0945edeb27a`), not a `build.yml` ISO, on the merge refs of PR #121 and PR #137. On the
+disc, rc1's `Config.pm` has the same sha256 as the three main ISOs checked (`b5b9bc41…`).
 
 | Run, attempt | Job | Mode | Runner CPU | Result |
 |---|---|---|---|---|
@@ -240,6 +243,7 @@ disc, rc1's `Config.pm` has the same sha256 as every main ISO's (`b5b9bc41…`).
 | 45334712846 a1 | [138244345991](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244345991) | bios (64) | AMD EPYC 7763 64-Core Processor (from `art-45334712846-bios64m`) | pass; attempt 2 lists this job carried over (job 138248271509, a byte-identical log), so it is one boot |
 | 45341765946 a1 | [138267504553](https://github.com/tuckermclean/themonolith/actions/runs/45341765946/job/138267504553) | bios (64) | Intel(R) Xeon(R) 6975P-C | pass |
 | 45334712846 a1 | [138244346049](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244346049) | bios (256) | not recorded (attempt 2's artifact: Intel(R) Xeon(R) 6975P-C) | **fail** (the owner's addition): see below |
+| 46553185867 a1 | [142322359425](https://github.com/tuckermclean/themonolith/actions/runs/46553185867/job/142322359425) | bios (64) | AMD EPYC 9V45 96-Core Processor (from `art-46553185867-bios64m`) | pass (PR #137's merge ref, created 2026-12-01 01:25Z, before the end of AC-6; rc1 ISO `a96006596b13…`, the run's `iso-sha256` input; the run's overall conclusion was failure, from another job) |
 
 The `bios (256)` failure (the owner's addition, issue #115, comment 7141539854): on PR #121's head 3fdbb95, `-m 256 -cpu 486`,
 `guestbook.cgi` failed with "Unrecognized character \x80; … near column 4 at /usr/lib/perl5/5.42.0/i486-linux/Config.pm line 1."
@@ -298,5 +302,5 @@ a 64 KiB transfer, but the AHCI failures show it does not need that path) is wel
 - Probe (`ci-probe/O04-ahci` at f17defa): [46555884168](https://github.com/tuckermclean/themonolith/actions/runs/46555884168), [46555902145](https://github.com/tuckermclean/themonolith/actions/runs/46555902145).
 - Build runs that made the ISOs: [44657368653](https://github.com/tuckermclean/themonolith/actions/runs/44657368653), [45164858750](https://github.com/tuckermclean/themonolith/actions/runs/45164858750), [45465112644](https://github.com/tuckermclean/themonolith/actions/runs/45465112644),
   [45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626), [46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704).
-- Related (rc1): [44974000559](https://github.com/tuckermclean/themonolith/actions/runs/44974000559), [45334712846](https://github.com/tuckermclean/themonolith/actions/runs/45334712846), [45341765946](https://github.com/tuckermclean/themonolith/actions/runs/45341765946).
+- Related (rc1): [44974000559](https://github.com/tuckermclean/themonolith/actions/runs/44974000559), [45334712846](https://github.com/tuckermclean/themonolith/actions/runs/45334712846), [45341765946](https://github.com/tuckermclean/themonolith/actions/runs/45341765946), [46553185867](https://github.com/tuckermclean/themonolith/actions/runs/46553185867).
 
