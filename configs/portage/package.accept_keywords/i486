@@ -18,3 +18,6 @@ x11-base/xcb-proto **
 www-client/stele **
 x11-terms/monolith-st **
 x11-wm/monolith-dwm **
+
+# CVE-2022-48174: busybox 1.37.0 is the first release with the fix (issue #117)
+=sys-apps/busybox-1.37.0 **
