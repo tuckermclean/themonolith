@@ -1,6 +1,16 @@
-# nft embeds MAKE_STAMP, which configure sets to "$(shell date +%s)"; take it from SOURCE_DATE_EPOCH.
+# nft embeds a build stamp. Up to 1.1.6 configure sets MAKE_STAMP="$(shell date +%s)"; from 1.1.7 it sets
+# BUILD_STAMP=${SOURCE_DATE_EPOCH:-$(date +%s)}. Either way rewrite the line to the literal SOURCE_DATE_EPOCH, so the
+# stamp does not depend on the variable reaching configure; die when neither form is found.
 post_src_prepare() {
 	[[ -n ${SOURCE_DATE_EPOCH} ]] || die "SOURCE_DATE_EPOCH is not set"
-	sed -i "s|^MAKE_STAMP=.*|MAKE_STAMP=\"${SOURCE_DATE_EPOCH}\"|" "${S}/configure" || die
-	grep -q "^MAKE_STAMP=\"${SOURCE_DATE_EPOCH}\"" "${S}/configure" || die "nftables: MAKE_STAMP not set from SOURCE_DATE_EPOCH"
+	local v
+	if grep -q "^MAKE_STAMP=" "${S}/configure"; then
+		v=MAKE_STAMP
+	elif grep -q "^BUILD_STAMP=" "${S}/configure"; then
+		v=BUILD_STAMP
+	else
+		die "nftables: neither MAKE_STAMP nor BUILD_STAMP in configure"
+	fi
+	sed -i "s|^${v}=.*|${v}=\"${SOURCE_DATE_EPOCH}\"|" "${S}/configure" || die
+	grep -q "^${v}=\"${SOURCE_DATE_EPOCH}\"\$" "${S}/configure" || die "nftables: ${v} not set from SOURCE_DATE_EPOCH"
 }

@@ -50,7 +50,7 @@ build-version:
 ISO_URL ?=
 RC1_SHA256 ?= a96006596b13cc09fa951f54aadc0b816765d783e5d0e40895d7d0945edeb27a
 ISO_SHA256 ?=
-EXPECTED_KERNEL ?= 6.12.80-i486-monolith
+EXPECTED_KERNEL ?= 6.12.120-i486-monolith
 BUILT_ISO := output/themonolith-$(BUILD_VERSION).iso
 DEFAULT_ISO := $(if $(ISO_URL),output/themonolith-0.1.0-rc1.iso,$(BUILT_ISO))
 # What an ISO left at its default needs first: the fetch in the rc1 lane, else `make iso`.
@@ -277,11 +277,11 @@ CROSSDEV_CONTAINER := monolith-crossdev-build
 
 # The pinned tree: gentoo-mirror commit TREE_COMMIT, archived once as an OCI artifact (scripts/seed-tree.sh) and
 # restored by digest (scripts/sync-portage.sh). docs/tree-pin.md has rc1's evidence; docs/version-pinning.md the bump.
-TREE_COMMIT := 6e88ed01f3e97de8710efe1c333808dfbd05bf32
+TREE_COMMIT := 434a75cf8fcc9f85567a487a3bda465729a8868c
 # SPEC §6: the committer time of the pinned tree's TREE_COMMIT.
-SOURCE_DATE_EPOCH := 1786489256
-TREE_FILES := 130089
-TREE_DIGEST := sha256:b01bbe7a886fa869a4018a5f711e11fae8fb783b30878216b0f8f408ad2a70bd
+SOURCE_DATE_EPOCH := 1796084168
+TREE_FILES := 130736
+TREE_DIGEST := sha256:94ca52123c3396e5bb9630f09c1583fba7c0d510b645e74ed80f1faee6dad569
 TREE_REF := $(REGISTRY)/gentoo-tree
 TREE_DIR ?= output/repos/gentoo
 # Where tree-check leaves the pulled archive for tree-restore-offline.

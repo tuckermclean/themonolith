@@ -1,0 +1,5 @@
+app-editors/vim:9.1.1652-r2:0
+net-misc/curl:8.22.0:0
+net-misc/rsync:3.4.5:0
+dev-libs/openssl:3.6.4:0
+app-misc/other:1.0:0
