@@ -72,7 +72,7 @@ configs/overlay/metadata/layout.conf	100644	ca9fee10308c229aa7a90e37db832bb27d87
 configs/overlay/profiles/repo_name	100644	bc3a87f340ce3cabb8928cb43d9f36de7fd52bf4	R01	port	configs/overlay/profiles/repo_name	-
 configs/overlay/sys-kernel/monolith-kernel/Manifest	100644	d8fb659c2b8816a83471ded08be71fae5c48eac1	B01	port	configs/overlay/sys-kernel/monolith-kernel/Manifest	B02 M04
 configs/overlay/sys-kernel/monolith-kernel/files/linux-6.12-gcc15-std-gnu11.patch	100644	dd11a2ecd90f738e3c51e0a5e0b95e9260ad0cd0	B01	port	configs/overlay/sys-kernel/monolith-kernel/files/linux-6.12-gcc15-std-gnu11.patch	-
-configs/overlay/sys-kernel/monolith-kernel/monolith-kernel-6.12.80-r8.ebuild	100644	62b3289da8997fd064a02bfde0d1c75451e8c1f9	B01	port	configs/overlay/sys-kernel/monolith-kernel/monolith-kernel-6.12.80-r8.ebuild	B02:configs/overlay/sys-kernel/monolith-kernel/monolith-kernel-6.12.80-r9.ebuild M04:configs/overlay/sys-kernel/monolith-kernel/monolith-kernel-6.12.119.ebuild
+configs/overlay/sys-kernel/monolith-kernel/monolith-kernel-6.12.80-r8.ebuild	100644	62b3289da8997fd064a02bfde0d1c75451e8c1f9	B01	port	configs/overlay/sys-kernel/monolith-kernel/monolith-kernel-6.12.80-r8.ebuild	B02:configs/overlay/sys-kernel/monolith-kernel/monolith-kernel-6.12.80-r9.ebuild M04:configs/overlay/sys-kernel/monolith-kernel/monolith-kernel-6.12.120.ebuild
 configs/overlay/www-client/stele/Manifest	100644	fcf1ca08b4e7c0e08854a85f95041d0f5222a934	R05	port+fix	configs/overlay/www-client/stele/Manifest	-
 configs/overlay/www-client/stele/stele-0.1.0_p20260821.ebuild	100644	596e109e93b88d4f156855ab3ee547b4291725fa	R05	port+fix	configs/overlay/www-client/stele/stele-0.1.0_p20260821-r2.ebuild	-
 configs/overlay/x11-base/monolith-xserver/Manifest	100644	6c142d25c20649ee1cd4560978a81657c753f608	B01	port	configs/overlay/x11-base/monolith-xserver/Manifest	-
@@ -104,7 +104,7 @@ configs/portage/env/ppp-no-plugins.conf	100644	849200d7bd4788ff4ce1b6be8a43d91d6
 configs/portage/env/shadow-libdir.conf	100644	56f684ab16a7a048c649bc251012784803ad652b	B01	port	configs/portage/env/shadow-libdir.conf	-
 configs/portage/env/static.conf	100644	eb11e59f242ce19b8846b4c4d9acae6452db6198	B01	port	configs/portage/env/static.conf	R03
 configs/portage/make.conf	100644	a6f6d037ab63a37cfcd7706261e4c704c91d0924	B01	port	configs/portage/make.conf	R03
-configs/portage/package.accept_keywords/i486	100644	af69b0d092e4f5bb99390f3ae90810793e8f42f1	B01	port	configs/portage/package.accept_keywords/i486	-
+configs/portage/package.accept_keywords/i486	100644	af69b0d092e4f5bb99390f3ae90810793e8f42f1	B01	port	configs/portage/package.accept_keywords/i486	M04
 configs/portage/package.env/cross-compile	100644	465c89e90a6a258ab81d9f081d5ecabbfae5640f	B01	port	configs/portage/package.env/cross-compile	R03
 configs/portage/package.mask/problematic	100644	30513bedd52a10a069790398a4caf98fc2c207c5	B01	port	configs/portage/package.mask/problematic	M04
 configs/portage/package.use/dnsmasq	100644	12bc9154218d9bbffeff179b82e80520cc054255	B01	port	configs/portage/package.use/dnsmasq	-
