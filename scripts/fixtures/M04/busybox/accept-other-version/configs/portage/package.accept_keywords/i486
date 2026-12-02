@@ -1,0 +1,2 @@
+# fixture accept-other-version
+=sys-apps/busybox-1.38.0 **
