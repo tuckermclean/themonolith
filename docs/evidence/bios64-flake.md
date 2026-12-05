@@ -24,8 +24,8 @@ What the evidence shows, as far as it goes:
   word of the page that holds `Config.pm` in the guest's page cache. The same file had been read correctly earlier
   in that boot, so either the page changed after a correct read or it was evicted and read again wrongly. In one probe failure the evidence is consistent with a pointer inside perl's own memory read as
   `0x80000000` and dereferenced at offset 8 (a segfault at `0x80000008`).
-- It is not memory pressure (`/proc/meminfo` of the failing boot shows 44 MB available, and a failure
-  repeats at 256 MB), not the bytes on the disc (the guest's hash differs from `unsquashfs` of the same ISO, and the
+- It points away from memory pressure (`/proc/meminfo`, read after the failure, shows 44 MB available, no
+  OOM line is in the log, and the same corruption repeats at 256 MB), not the bytes on the disc (the guest's hash differs from `unsquashfs` of the same ISO, and the
   ISO boots cleanly in other jobs) and not one host CPU model (the failures ran on AMD EPYC 9V45,
   AMD EPYC 7763 and Intel Xeon 6975P-C).
 - It is not tied to the QEMU `-cdrom` IDE path: the probe below attaches the ISO behind AHCI and the failures
@@ -34,11 +34,14 @@ What the evidence shows, as far as it goes:
   included, ran the same kernel version string (`Linux version 6.12.80-i486-monolith`; #46's failing jobs
   [128588754286](https://github.com/tuckermclean/themonolith/actions/runs/42428425660/job/128588754286) and
   [128604973309](https://github.com/tuckermclean/themonolith/actions/runs/42428425660/job/128604973309) run `boot-test.py` with
-  `--kernel-version '6.12.80-i486-monolith'`, and in job 128588754286 the `uname -r matches expected kernel` check passes) under QEMU TCG (the runners have no KVM). The evidence is the version string only: #46's failures
+  `--kernel-version '6.12.80-i486-monolith'`, and in job 128588754286 the `uname -r matches expected kernel` check passes) under QEMU TCG (`toolbox/run` passes no `/dev/kvm` into the container: its line 13 comment says so and its `run` line, 118, adds no device; and the QEMU command lines `scripts/boot-test.py` builds carry no accel option, so QEMU runs its default accelerator, TCG). The evidence is the version string only: #46's failures
   were on B03 PR ISOs whose kernel build was not checked, so the same build or config is not claimed. The QEMU binary (i386 and x86_64), the CPU model (`-cpu 486` and QEMU's
   default), the RAM (64, 256 and 512 MB), the CD-ROM controller (PIIX IDE, ich9-ahci) and the host CPU differ
   between failures. The kernel is this repository's, so the owner's reading that the cause is outside the
   repository is a decision, and the evidence does not prove it.
+  **A step before the upstream report is filed.** Every failure ran kernel 6.12.80, so the record cannot tell TCG from the
+  guest kernel. Once M04 (kernel 6.12.120) has landed, run a `bios-64` repeat (`boot-test-repeat.yml`, `mode: bios-64`) on a
+  `build.yml` ISO with that kernel, and add the result to this record. This has not been done.
 
 No file in the repository is changed for it: there is no fix, by the owner's decision. The fault is still present.
 AC-6's 20 consecutive passes (below) do not show that it is gone: the rate is about 1 failure in 41 boots with the
@@ -70,7 +73,8 @@ in `uefi`. The failing step is the same one (`guestbook.cgi`, after a passing `C
   `… if.pm line 15`, `… CGI.pm line 3`, `… guestbook.cgi line 20`. The raw serial bytes of the "after" text are three NUL
   bytes, so the first four bytes perl read were `00 00 00 80`.
 - **`/proc/meminfo` (change 2).** MemTotal 55528 kB, MemFree 19980 kB, MemAvailable 44328 kB, Cached 26500 kB,
-  no swap. The guest was not short of memory.
+  no swap. This points away from memory pressure: it was read after the failure, shows 44 MB available, and the
+  log has no OOM line (the same corruption also repeats at 256 MB).
 - **Hashes (change 3, nine files), compared with `unsquashfs` of the ISO.** Eight equal the disc. `Config.pm` reads
   `53d17bb9e90e8f372cf3baaa2eda2388a0de35e7365641ad3b51044fb1350197`; the disc has
   `b5b9bc412c1affec1e932834361d793d5911522b057558479eeacb220a8e8929`.
@@ -90,11 +94,16 @@ in `uefi`. The failing step is the same one (`guestbook.cgi`, after a passing `C
 - **Second run.** It fails the same way (exit 255). `CGI.pm param()`, which loads the same `Config.pm` through
   `if.pm` and `deprecate.pm`, passed earlier in the same boot. That is an inference: either the page was read correctly and then changed, or it was
   evicted and read again wrongly; both fit the evidence. It stayed wrong.
-- **`dmesg` tail and the whole serial log.** No SQUASHFS, I/O, ata error or OOM line. The CD-ROM is ata2, PATA,
-  MWDMA2, with bus-master DMA, on the PIIX IDE controller (`-cdrom`).
+- **`dmesg` tail and the whole serial log.** No SQUASHFS, I/O, ata error or OOM line. The CD-ROM is on ata2, a PATA port, max MWDMA2,
+  with a bus-master DMA (bmdma) register, on the PIIX IDE controller (`-cdrom`).
 - **Runner CPU.** AMD EPYC 9V45 96-Core Processor.
 - The same wrong hash `53d17bb9…` appears in rc1's `bios (256)` failure (related boots, below): a different ISO,
   build and day. #46's `uefi` failures (qemu-system-x86_64, no `-cpu 486`) had the same `Config.pm` `\x80` signature.
+
+Why the `sqlite3 CLI` check fails after it: the second run of `guestbook.cgi` begins with `rm -f /tmp/guestbook.db`, so
+the check reads the db of the second run (`docs/evidence/uefi-flake.md`, #46). In the logs of jobs 142174101745, 142331156560,
+142331409760 and 138244346049 the second run fails the same way (Config.pm `\x80`) and the check ends with
+`no such table: guestbook`, exit 1. In rows 1 and 60, whose second run exits 0, the same check passes.
 
 ## The probe: a QEMU drive option
 
@@ -102,7 +111,7 @@ The owner's decision asked for a drive option tried in a probe. Branch `ci-probe
 head (64185c8) with one change: `build_bios_cmd` attaches the ISO with
 `-device ich9-ahci,id=ahci -drive id=cd,if=none,media=cdrom,file=<iso> -device ide-cd,bus=ahci.0,drive=cd`
 instead of `-cdrom <iso>` (the options `build_ahci_cmd` already uses for the `ahci` mode). `-cpu 486`, `-m 64` and
-`-boot d` are unchanged. This takes the PIIX IDE bus-master DMA path out; the CD is an ATAPI device behind AHCI.
+`-boot d` are unchanged. This takes the PIIX IDE controller (its bus-master DMA register) out of the path; the CD is an ATAPI device behind AHCI.
 The probe ran 20 boots (rows 48 to 67, two ISOs) in the same hour as dispatches 3 and 4, which had 0 failures in 20.
 **It does not remove the fault: 4 of the 20 boots failed.**
 
@@ -118,7 +127,7 @@ The probe ran 20 boots (rows 48 to 67, two ISOs) in the same hour as dispatches 
   rather than a file page.
 - [46555902145 boot 5](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331409760) (Intel Xeon 6975P-C): as boot 3 of 46555884168 (`Config.pm` `53d17bb9…`, second run exit 255, MemAvailable 37896 kB).
 
-What this shows: the fault does not need the PIIX bus-master DMA path, and, if the segfault is the same fault, it is not confined to the page cache. What it
+What this shows: the fault does not need the PIIX IDE controller, and, if the segfault is the same fault, it is not confined to the page cache. What it
 does not show: whether QEMU's TCG or the guest kernel writes the word. No further option was tried, per the
 owner's decision. The failure rates are not proof: 1 in 41 boots for the `-cdrom` harness with changes 1 to 4 (the trial
 and 40 boots), 4 in 20 for the AHCI probe.
@@ -130,8 +139,8 @@ the probe harness's 20 boots (rows 48 to 67, which are `bios-64` boots of `build
 ISO sha256 values are the `sha256sum` of each run's `iso-<run>` artifact (`boot-test.iso`), except for 44657368653 and
 45164858750, whose ISO artifacts have expired and whose value is the `iso_sha256` of the run's `attestation-<run>`
 artifact. The runner CPU is the `model name` line of the job's `tool-versions.txt`. Rows 1 to 6 ran in `build.yml`
-(`boot-test / bios (64)`), the rest in `boot-test-repeat.yml` (`bios-64`). All ran QEMU 10.0.13 (Debian
-1:10.0.13+ds-0+deb13u1) and SeaBIOS 1.16.3. Rows 1 to 6 are the only `build.yml` `bios (64)` boots in that
+(`boot-test / bios (64)`), the rest in `boot-test-repeat.yml` (`bios-64`). Rows 2 to 67 ran QEMU 10.0.13 (Debian
+1:10.0.13+ds-0+deb13u1) and SeaBIOS 1.16.3, from the job's `tool-versions.txt`. Row 1 has no `tool-versions.txt`, so its versions are an inference: its job and row 2's both downloaded the same toolbox image (artifact `toolbox-44657368653`, ID 14593871778, digest `a1d2251328cfc10d73ba359591ca1cbf360a2120d8c426c3d6163314badd330d`, loaded as `monolith-toolbox:e422387ef6c9`), but row 1's own versions are not recorded. Rows 1 to 6 are the only `build.yml` `bios (64)` boots in that
 span: the 22 `build.yml` pull_request runs since 2026-11-20, to the end of AC-6, have no `bios (64)` job (no `full-ci` label).
 
 | # | Job | Workflow, ISO source | ISO sha256 | Runner CPU | Result | Note |
@@ -155,7 +164,7 @@ span: the 22 `build.yml` pull_request runs since 2026-11-20, to the end of AC-6,
 | 17 | [46510754153 boot 10](https://github.com/tuckermclean/themonolith/actions/runs/46510754153/job/142173939463) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | Intel(R) Xeon(R) 6975P-C | pass | AC-6 dispatch 1: all 10 pass (count 10) |
 | 18 | [46510761092 boot 1](https://github.com/tuckermclean/themonolith/actions/runs/46510761092/job/142174101794) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | AMD EPYC 7763 64-Core Processor | pass | AC-6 dispatch 2 (not counted) |
 | 19 | [46510761092 boot 2](https://github.com/tuckermclean/themonolith/actions/runs/46510761092/job/142174101945) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | Intel(R) Xeon(R) 6975P-C | pass | AC-6 dispatch 2 (not counted) |
-| 20 | [46510761092 boot 3](https://github.com/tuckermclean/themonolith/actions/runs/46510761092/job/142174101745) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | AMD EPYC 9V45 96-Core Processor | **fail** (guestbook.cgi exit 255; Config.pm `\x80`) | AC-6 dispatch 2: failing boot, count reset to 0; the other nine pass but are not counted |
+| 20 | [46510761092 boot 3](https://github.com/tuckermclean/themonolith/actions/runs/46510761092/job/142174101745) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | AMD EPYC 9V45 96-Core Processor | **fail** (guestbook.cgi exit 255; Config.pm `\x80`; the check `guestbook row independently verified via sqlite3 CLI` then also failed (exit 1)) | AC-6 dispatch 2: failing boot, count reset to 0; the other nine pass but are not counted |
 | 21 | [46510761092 boot 4](https://github.com/tuckermclean/themonolith/actions/runs/46510761092/job/142174101844) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | AMD EPYC 7763 64-Core Processor | pass | AC-6 dispatch 2 (not counted) |
 | 22 | [46510761092 boot 5](https://github.com/tuckermclean/themonolith/actions/runs/46510761092/job/142174101872) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | AMD EPYC 9V74 80-Core Processor | pass | AC-6 dispatch 2 (not counted) |
 | 23 | [46510761092 boot 6](https://github.com/tuckermclean/themonolith/actions/runs/46510761092/job/142174101755) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | Intel(R) Xeon(R) 6975P-C | pass | AC-6 dispatch 2 (not counted) |
@@ -185,7 +194,7 @@ span: the 22 `build.yml` pull_request runs since 2026-11-20, to the end of AC-6,
 | 47 | [46555865639 boot 10](https://github.com/tuckermclean/themonolith/actions/runs/46555865639/job/142331166198) | `boot-test-repeat.yml` `bios-64` at 64185c8, [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | Intel(R) Xeon(R) 6975P-C | pass | AC-6 dispatch 4: all 10 pass (count 20) |
 | 48 | [46555884168 boot 1](https://github.com/tuckermclean/themonolith/actions/runs/46555884168/job/142331156635) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | Intel(R) Xeon(R) 6975P-C | pass | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
 | 49 | [46555884168 boot 2](https://github.com/tuckermclean/themonolith/actions/runs/46555884168/job/142331156682) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | Intel(R) Xeon(R) 6975P-C | pass | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
-| 50 | [46555884168 boot 3](https://github.com/tuckermclean/themonolith/actions/runs/46555884168/job/142331156560) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | AMD EPYC 7763 64-Core Processor | **fail** (guestbook.cgi exit 255; Config.pm `\x80`) | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
+| 50 | [46555884168 boot 3](https://github.com/tuckermclean/themonolith/actions/runs/46555884168/job/142331156560) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | AMD EPYC 7763 64-Core Processor | **fail** (guestbook.cgi exit 255; Config.pm `\x80`; the check `guestbook row independently verified via sqlite3 CLI` then also failed (exit 1)) | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
 | 51 | [46555884168 boot 4](https://github.com/tuckermclean/themonolith/actions/runs/46555884168/job/142331156628) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | Intel(R) Xeon(R) 6975P-C | pass | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
 | 52 | [46555884168 boot 5](https://github.com/tuckermclean/themonolith/actions/runs/46555884168/job/142331156591) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | AMD EPYC 9V74 80-Core Processor | pass | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
 | 53 | [46555884168 boot 6](https://github.com/tuckermclean/themonolith/actions/runs/46555884168/job/142331156531) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 46418947704](https://github.com/tuckermclean/themonolith/actions/runs/46418947704) | `4e60fe14dedef11b41663e43e7c5e671f566370280258d8bff4d2b9c08569cbb` | Intel(R) Xeon(R) 6975P-C | **fail** (`unknown command fires command_not_found_handle`: expected exit 127, got 1) | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
@@ -197,7 +206,7 @@ span: the 22 `build.yml` pull_request runs since 2026-11-20, to the end of AC-6,
 | 59 | [46555902145 boot 2](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331408774) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | Intel(R) Xeon(R) 6975P-C | pass | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
 | 60 | [46555902145 boot 3](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331408686) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | Intel(R) Xeon(R) 6975P-C | **fail** (guestbook.cgi exit 139, perl segfault at 0x80000008) | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
 | 61 | [46555902145 boot 4](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331408701) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | AMD EPYC 9V74 80-Core Processor | pass | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
-| 62 | [46555902145 boot 5](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331409760) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | Intel(R) Xeon(R) 6975P-C | **fail** (guestbook.cgi exit 255; Config.pm `\x80`) | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
+| 62 | [46555902145 boot 5](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331409760) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | Intel(R) Xeon(R) 6975P-C | **fail** (guestbook.cgi exit 255; Config.pm `\x80`; the check `guestbook row independently verified via sqlite3 CLI` then also failed (exit 1)) | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
 | 63 | [46555902145 boot 6](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331408718) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | AMD EPYC 9V74 80-Core Processor | pass | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
 | 64 | [46555902145 boot 7](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331408728) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | AMD EPYC 7763 64-Core Processor | pass | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
 | 65 | [46555902145 boot 8](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331408840) | `boot-test-repeat.yml` `bios-64` at f17defa (probe branch), [build 45465121626](https://github.com/tuckermclean/themonolith/actions/runs/45465121626) | `061af5eff9a4e2a4bd6038bfd026eb08efb6e1547415233c54e8f2773ce33625` | Intel(R) Xeon(R) 6975P-C | pass | AHCI probe harness (ci-probe/O04-ahci at f17defa); not counted for AC-6 |
@@ -238,11 +247,11 @@ disc, rc1's `Config.pm` has the same sha256 as the three main ISOs checked (`b5b
 
 | Run, attempt | Job | Mode | Runner CPU | Result |
 |---|---|---|---|---|
-| 44974000559 a1 | [137060043982](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137060043982) | bios (64) | not recorded (only attempt 2's artifact is served) | **fail**: `CGI.pm param()` exit 5, "Can't locate XSLoader.pm" at File/Temp.pm line 150; `dmesg`: `SQUASHFS error: zlib decompression failed, data probably corrupt`, `Failed to read block 0xa0cf929: -5`, `Unable to read inode 0x78c40245`, repeated during the second run, which fails the same way (exit 5); the six hashes equal the disc |
+| 44974000559 a1 | [137060043982](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137060043982) | bios (64) | not recorded (only attempt 2's artifact is served) | **fail**: `CGI.pm param()` exit 5, the check `guestbook.cgi inserts + reads back a row via sqlite3` exit 5 and the check `guestbook row independently verified via sqlite3 CLI` exit 1, "Can't locate XSLoader.pm" at File/Temp.pm line 150; `dmesg`: `SQUASHFS error: zlib decompression failed, data probably corrupt`, `Failed to read block 0xa0cf929: -5`, `Unable to read inode 0x78c40245`, repeated during the second run, which fails the same way (exit 5); the six hashes equal the disc |
 | 44974000559 a2 | [137061866651](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137061866651) | bios (64) | AMD EPYC 7763 64-Core Processor | pass |
 | 45334712846 a1 | [138244345991](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244345991) | bios (64) | AMD EPYC 7763 64-Core Processor (from `art-45334712846-bios64m`) | pass; attempt 2 lists this job carried over (job 138248271509, a byte-identical log), so it is one boot |
 | 45341765946 a1 | [138267504553](https://github.com/tuckermclean/themonolith/actions/runs/45341765946/job/138267504553) | bios (64) | Intel(R) Xeon(R) 6975P-C | pass |
-| 45334712846 a1 | [138244346049](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244346049) | bios (256) | not recorded (attempt 2's artifact: Intel(R) Xeon(R) 6975P-C) | **fail** (the owner's addition): see below |
+| 45334712846 a1 | [138244346049](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244346049) | bios (256) | not recorded (attempt 2's artifact: Intel(R) Xeon(R) 6975P-C) | **fail** (the owner's addition; `guestbook.cgi` exit 255, then the check `guestbook row independently verified via sqlite3 CLI` also failed, exit 1): see below |
 | 46553185867 a1 | [142322359425](https://github.com/tuckermclean/themonolith/actions/runs/46553185867/job/142322359425) | bios (64) | AMD EPYC 9V45 96-Core Processor (from `art-46553185867-bios64m`) | pass (PR #137's merge ref, created 2026-12-01 01:25Z, before the end of AC-6; rc1 ISO `a96006596b13…`, the run's `iso-sha256` input; the run's overall conclusion was failure, from another job) |
 
 The `bios (256)` failure (the owner's addition, issue #115, comment 7141539854): on PR #121's head 3fdbb95, `-m 256 -cpu 486`,
@@ -260,11 +269,15 @@ compressed could give that error; the evidence does not show that this is the sa
 
 Not filed by this node. To file at https://gitlab.com/qemu-project/qemu/-/issues, as written below. The owner files it.
 
+**Before filing:** the record cannot tell TCG from the guest kernel (every failure ran 6.12.80). Once M04 (kernel 6.12.120) has landed,
+run a `bios-64` repeat (`boot-test-repeat.yml`, `mode: bios-64`) on a `build.yml` ISO with that kernel, and add the result to this record
+and to the report below. This has not been done.
+
 **Title:** TCG: an aligned 32-bit word in guest RAM intermittently reads as 0x80000000 (i486 guest, Linux 6.12.80)
 
 **Environment**
 
-- QEMU 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1), `qemu-system-i386`, TCG (no KVM), `-cpu 486 -m 64` (also `-m 256`), SeaBIOS 1.16.3,
+- QEMU 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1), `qemu-system-i386`, TCG (`toolbox/run` passes no `/dev/kvm`, and the command lines carry no accel option, so QEMU uses its default, TCG), `-cpu 486 -m 64` (also `-m 256`), SeaBIOS 1.16.3,
   `-cdrom <iso> -boot d`, serial console. A second variant attaches the CD behind
   `-device ich9-ahci,id=ahci -drive id=cd,if=none,media=cdrom,file=<iso> -device ide-cd,bus=ahci.0,drive=cd`.
 - Guest: Linux 6.12.80 built for i486 (musl, `i486-linux-musl-gcc 15.3.1`), a squashfs root on an ISO9660 CD, perl 5.42.0.
@@ -275,7 +288,7 @@ Not filed by this node. To file at https://gitlab.com/qemu-project/qemu/-/issues
 Seen as (1) the first four bytes of a page-cache page of a 3207-byte file, which perl then reads as `00 00 00 80` ("Unrecognized
 character \x80 … Config.pm line 1"). The file's hash in the guest differs from the disc's only in those four bytes, and the same file read
 correctly earlier in the same boot; and (2) what is consistent with a pointer inside perl's own memory read as that word ("segfault at 80000008 … error 4", a read at
-`0x80000000 + 8`). There is no I/O, SQUASHFS, ata or OOM message, and `/proc/meminfo` shows memory free.
+`0x80000000 + 8`). There is no I/O, SQUASHFS, ata or OOM message, and `/proc/meminfo`, read after the failure, shows 44 MB available.
 
 **Rate.** Intermittent: 1 in 41 boots with the PIIX IDE `-cdrom`, 4 in 20 with ich9-ahci (one of the 4 failed in another way and its
 cause is not shown). The same ISO boots cleanly many times.
@@ -286,12 +299,15 @@ cause is not shown). The same ISO boots cleanly many times.
 [142331156560](https://github.com/tuckermclean/themonolith/actions/runs/46555884168/job/142331156560), [142331408686](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331408686),
 [142331409760](https://github.com/tuckermclean/themonolith/actions/runs/46555902145/job/142331409760), and the `bios (256)` job [138244346049](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244346049).
 
-**Ruled out.** Memory pressure (44 MB available at 64 MB, and it happens at 256 MB); the bytes on the disc (they are the same, the
-guest reads others); the host CPU model; the CD-ROM controller (PIIX IDE and AHCI both fail).
+**Points away from memory pressure.** `/proc/meminfo`, read after the failure, shows 44 MB available at 64 MB, no OOM line is in the
+log, and the same corruption happens at 256 MB.
+
+**Ruled out.** The bytes on the disc (they are the same, the guest reads others); the host CPU model; the CD-ROM controller
+(PIIX IDE and AHCI both fail).
 
 **Open question.** Whether QEMU's TCG emulation or the guest kernel writes the word. The evidence does not separate them: the kernel
 version string is the same in every failure, and that is all that is known of it. Any hint of what writes `0x80000000` (the value is the flags/length dword of a last IDE PRD entry for
-a 64 KiB transfer, but the AHCI failures show it does not need that path) is welcome.
+a 64 KiB transfer, but the AHCI failures show it does not need the PIIX IDE controller, and the logs do not show that a PRD table was used) is welcome.
 
 ## Runs
 
