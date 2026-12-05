@@ -100,7 +100,7 @@ in `uefi`. The failing step is the same one (`guestbook.cgi`, after a passing `C
 - The same wrong hash `53d17bb9…` appears in rc1's `bios (256)` failure (related boots, below): a different ISO,
   build and day. #46's `uefi` failures (qemu-system-x86_64, no `-cpu 486`) had the same `Config.pm` `\x80` signature.
 
-Why the `sqlite3 CLI` check fails after it: the second run of `guestbook.cgi` begins with `rm -f /tmp/guestbook.db`, so
+Why the `guestbook row independently verified via sqlite3 CLI` check fails after it: the second run of `guestbook.cgi` begins with `rm -f /tmp/guestbook.db`, so
 the check reads the db of the second run (`docs/evidence/uefi-flake.md`, #46). In the logs of jobs 142174101745, 142331156560,
 142331409760 and 138244346049 the second run fails the same way (Config.pm `\x80`) and the check ends with
 `no such table: guestbook`, exit 1. In rows 1 and 60, whose second run exits 0, the same check passes.
@@ -247,7 +247,7 @@ disc, rc1's `Config.pm` has the same sha256 as the three main ISOs checked (`b5b
 
 | Run, attempt | Job | Mode | Runner CPU | Result |
 |---|---|---|---|---|
-| 44974000559 a1 | [137060043982](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137060043982) | bios (64) | not recorded (only attempt 2's artifact is served) | **fail**: `CGI.pm param()` exit 5 and the check `guestbook.cgi inserts + reads back a row via sqlite3` exit 5, both "Can't locate XSLoader.pm" at File/Temp.pm line 150; then the check `guestbook row independently verified via sqlite3 CLI` exit 1 (`no such table: guestbook`); `dmesg`: `SQUASHFS error: zlib decompression failed, data probably corrupt`, `Failed to read block 0xa0cf929: -5`, `Unable to read inode 0x78c40245`, repeated during the second run, which fails the same way (exit 5); the six hashes equal the disc |
+| 44974000559 a1 | [137060043982](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137060043982) | bios (64) | not recorded (only attempt 2's artifact is served) | **fail**: `CGI.pm param()` exit 5 and the check `guestbook.cgi inserts + reads back a row via sqlite3` exit 5, the start of each check's output is cut off in the log, and the second runs show "Can't locate XSLoader.pm" at Fcntl.pm line 6, required from File/Temp.pm line 150; then the check `guestbook row independently verified via sqlite3 CLI` exit 1 (`no such table: guestbook`); `dmesg`: `SQUASHFS error: zlib decompression failed, data probably corrupt`, `Failed to read block 0xa0cf929: -5`, `Unable to read inode 0x78c40245`, repeated during the second run, which fails the same way (exit 5); the six hashes equal the disc |
 | 44974000559 a2 | [137061866651](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137061866651) | bios (64) | AMD EPYC 7763 64-Core Processor | pass |
 | 45334712846 a1 | [138244345991](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244345991) | bios (64) | AMD EPYC 7763 64-Core Processor (from `art-45334712846-bios64m`) | pass; attempt 2 lists this job carried over (job 138248271509, a byte-identical log), so it is one boot |
 | 45341765946 a1 | [138267504553](https://github.com/tuckermclean/themonolith/actions/runs/45341765946/job/138267504553) | bios (64) | Intel(R) Xeon(R) 6975P-C | pass |
@@ -277,7 +277,7 @@ and to the report below. This has not been done.
 
 **Environment**
 
-- QEMU 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1), `qemu-system-i386`, TCG (`toolbox/run` passes no `/dev/kvm`, and the command lines carry no accel option, so QEMU uses its default, TCG), `-cpu 486 -m 64` (also `-m 256`), SeaBIOS 1.16.3,
+- QEMU 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1), `qemu-system-i386`, TCG (the container is given no `/dev/kvm` and the command line has no accel option, so QEMU uses its default, TCG), `-cpu 486 -m 64` (also `-m 256`), SeaBIOS 1.16.3,
   `-cdrom <iso> -boot d`, serial console. A second variant attaches the CD behind
   `-device ich9-ahci,id=ahci -drive id=cd,if=none,media=cdrom,file=<iso> -device ide-cd,bus=ahci.0,drive=cd`.
 - Guest: Linux 6.12.80 built for i486 (musl, `i486-linux-musl-gcc 15.3.1`), a squashfs root on an ISO9660 CD, perl 5.42.0.
