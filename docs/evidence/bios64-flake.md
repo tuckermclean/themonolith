@@ -24,8 +24,8 @@ What the evidence shows, as far as it goes:
   word of the page that holds `Config.pm` in the guest's page cache. The same file had been read correctly earlier
   in that boot, so either the page changed after a correct read or it was evicted and read again wrongly. In one probe failure the evidence is consistent with a pointer inside perl's own memory read as
   `0x80000000` and dereferenced at offset 8 (a segfault at `0x80000008`).
-- It points away from memory pressure (`/proc/meminfo`, read after the failure, shows 44 MB available, no
-  OOM line is in the log, and the same corruption repeats at 256 MB), not the bytes on the disc (the guest's hash differs from `unsquashfs` of the same ISO, and the
+- The evidence points away from memory pressure (`/proc/meminfo`, read after the failure, shows 44 MB available, no
+  OOM line is in the log, and the same corruption repeats at 256 MB). It is not the bytes on the disc (the guest's hash differs from `unsquashfs` of the same ISO, and the
   ISO boots cleanly in other jobs) and not one host CPU model (the failures ran on AMD EPYC 9V45,
   AMD EPYC 7763 and Intel Xeon 6975P-C).
 - It is not tied to the QEMU `-cdrom` IDE path: the probe below attaches the ISO behind AHCI and the failures
@@ -140,7 +140,7 @@ ISO sha256 values are the `sha256sum` of each run's `iso-<run>` artifact (`boot-
 45164858750, whose ISO artifacts have expired and whose value is the `iso_sha256` of the run's `attestation-<run>`
 artifact. The runner CPU is the `model name` line of the job's `tool-versions.txt`. Rows 1 to 6 ran in `build.yml`
 (`boot-test / bios (64)`), the rest in `boot-test-repeat.yml` (`bios-64`). Rows 2 to 67 ran QEMU 10.0.13 (Debian
-1:10.0.13+ds-0+deb13u1) and SeaBIOS 1.16.3, from the job's `tool-versions.txt`. Row 1 has no `tool-versions.txt`, so its versions are an inference: its job and row 2's both downloaded the same toolbox image (artifact `toolbox-44657368653`, ID 14593871778, digest `a1d2251328cfc10d73ba359591ca1cbf360a2120d8c426c3d6163314badd330d`, loaded as `monolith-toolbox:e422387ef6c9`), but row 1's own versions are not recorded. Rows 1 to 6 are the only `build.yml` `bios (64)` boots in that
+1:10.0.13+ds-0+deb13u1) and SeaBIOS 1.16.3: QEMU from the job's `tool-versions.txt`, SeaBIOS from the `SeaBIOS (version 1.16.3-debian-1.16.3-2)` banner in the job's serial log. Row 1 has no `tool-versions.txt`, so its versions are an inference: its job and row 2's both downloaded the same toolbox image (artifact `toolbox-44657368653`, ID 14593871778, digest `a1d2251328cfc10d73ba359591ca1cbf360a2120d8c426c3d6163314badd330d`, loaded as `monolith-toolbox:e422387ef6c9`), but row 1's own versions are not recorded. Rows 1 to 6 are the only `build.yml` `bios (64)` boots in that
 span: the 22 `build.yml` pull_request runs since 2026-11-20, to the end of AC-6, have no `bios (64)` job (no `full-ci` label).
 
 | # | Job | Workflow, ISO source | ISO sha256 | Runner CPU | Result | Note |
@@ -247,7 +247,7 @@ disc, rc1's `Config.pm` has the same sha256 as the three main ISOs checked (`b5b
 
 | Run, attempt | Job | Mode | Runner CPU | Result |
 |---|---|---|---|---|
-| 44974000559 a1 | [137060043982](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137060043982) | bios (64) | not recorded (only attempt 2's artifact is served) | **fail**: `CGI.pm param()` exit 5, the check `guestbook.cgi inserts + reads back a row via sqlite3` exit 5 and the check `guestbook row independently verified via sqlite3 CLI` exit 1, "Can't locate XSLoader.pm" at File/Temp.pm line 150; `dmesg`: `SQUASHFS error: zlib decompression failed, data probably corrupt`, `Failed to read block 0xa0cf929: -5`, `Unable to read inode 0x78c40245`, repeated during the second run, which fails the same way (exit 5); the six hashes equal the disc |
+| 44974000559 a1 | [137060043982](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137060043982) | bios (64) | not recorded (only attempt 2's artifact is served) | **fail**: `CGI.pm param()` exit 5 and the check `guestbook.cgi inserts + reads back a row via sqlite3` exit 5, both "Can't locate XSLoader.pm" at File/Temp.pm line 150; then the check `guestbook row independently verified via sqlite3 CLI` exit 1 (`no such table: guestbook`); `dmesg`: `SQUASHFS error: zlib decompression failed, data probably corrupt`, `Failed to read block 0xa0cf929: -5`, `Unable to read inode 0x78c40245`, repeated during the second run, which fails the same way (exit 5); the six hashes equal the disc |
 | 44974000559 a2 | [137061866651](https://github.com/tuckermclean/themonolith/actions/runs/44974000559/job/137061866651) | bios (64) | AMD EPYC 7763 64-Core Processor | pass |
 | 45334712846 a1 | [138244345991](https://github.com/tuckermclean/themonolith/actions/runs/45334712846/job/138244345991) | bios (64) | AMD EPYC 7763 64-Core Processor (from `art-45334712846-bios64m`) | pass; attempt 2 lists this job carried over (job 138248271509, a byte-identical log), so it is one boot |
 | 45341765946 a1 | [138267504553](https://github.com/tuckermclean/themonolith/actions/runs/45341765946/job/138267504553) | bios (64) | Intel(R) Xeon(R) 6975P-C | pass |
