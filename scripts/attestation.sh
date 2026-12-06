@@ -655,7 +655,11 @@ export MONO_CVE_DB_CHECKSUM="${CVE_DB_CHECKSUM}"
 export MONO_CVE_DB_AGE_WARNING="${CVE_DB_AGE_WARNING}"
 export MONO_CVE_POLICY_SHA256="${CVE_POLICY_SHA256}"
 export MONO_BUILDER_CVE_DB_BUILT="${BUILDER_CVE_DB_BUILT}"
-export MONO_CVE_WAIVERS="${CVE_WAIVERS}"
+# The waivers list can exceed the 131072-byte limit on one environment string,
+# so it goes through a file, not the environment.
+MONO_CVE_WAIVERS_FILE="$(mktemp)"
+printf '%s' "${CVE_WAIVERS}" > "${MONO_CVE_WAIVERS_FILE}"
+export MONO_CVE_WAIVERS_FILE
 
 python3 - <<PYEOF
 import json
@@ -696,7 +700,7 @@ summary = {
         "waived_findings": ${CVE_WAIVED_FINDINGS},
         "gating_findings": ${CVE_GATING_FINDINGS}
     },
-    "cve_waivers": json.loads(os.environ["MONO_CVE_WAIVERS"]),
+    "cve_waivers": json.load(open(os.environ["MONO_CVE_WAIVERS_FILE"])),
     "unowned_check": "${OVERALL_UNOWNED_STATUS}",
     "unowned_count": ${UNOWNED_COUNT},
     "overall": "${OVERALL_STATUS}",
@@ -731,6 +735,7 @@ out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(summary, indent=2) + "\n")
 print(f"[attestation] Summary written to ${SUMMARY_FILE}")
 PYEOF
+rm -f "${MONO_CVE_WAIVERS_FILE}"
 
 # ── Print human-readable terminal summary ────────────────────────────────────
 echo ""
