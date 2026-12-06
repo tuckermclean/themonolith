@@ -1,0 +1,1 @@
+EXPECTED_KERNEL ?= 6.12.120-i486-monolith

@@ -374,6 +374,7 @@ CVE_UNSCANNED_COUNT=0
 CVE_TOTAL_FINDINGS=0
 CVE_WAIVED_FINDINGS=0
 CVE_GATING_FINDINGS=0
+CVE_WAIVERS='[]'
 if [[ -f "${OUTPUT_DIR}/cve-report-coverage.json" ]]; then
     eval "$(python3 -c "
 import json, shlex
@@ -394,6 +395,12 @@ pairs = {
     'CVE_TOTAL_FINDINGS':  summary.get('total_findings', 0),
     'CVE_WAIVED_FINDINGS': summary.get('waived_findings', 0),
     'CVE_GATING_FINDINGS': summary.get('gating_findings', 0),
+    'CVE_WAIVERS':         json.dumps(sorted(
+        ({'cve': f['cve'], 'component': f['component'], 'version': f['version'],
+          'justification': f.get('waiver_justification'), 'approved_by': f.get('waiver_approved_by'),
+          'expires': f.get('waiver_expires')}
+         for f in c.get('findings', []) if f.get('waived')),
+        key=lambda w: (w['cve'], w['component'], w['version']))),
 }
 for k, v in pairs.items():
     print(f'{k}={shlex.quote(str(v))}')
@@ -648,6 +655,11 @@ export MONO_CVE_DB_CHECKSUM="${CVE_DB_CHECKSUM}"
 export MONO_CVE_DB_AGE_WARNING="${CVE_DB_AGE_WARNING}"
 export MONO_CVE_POLICY_SHA256="${CVE_POLICY_SHA256}"
 export MONO_BUILDER_CVE_DB_BUILT="${BUILDER_CVE_DB_BUILT}"
+# The waivers list can exceed the 131072-byte limit on one environment string,
+# so it goes through a file, not the environment.
+MONO_CVE_WAIVERS_FILE="$(mktemp)"
+printf '%s' "${CVE_WAIVERS}" > "${MONO_CVE_WAIVERS_FILE}"
+export MONO_CVE_WAIVERS_FILE
 
 python3 - <<PYEOF
 import json
@@ -688,6 +700,7 @@ summary = {
         "waived_findings": ${CVE_WAIVED_FINDINGS},
         "gating_findings": ${CVE_GATING_FINDINGS}
     },
+    "cve_waivers": json.load(open(os.environ["MONO_CVE_WAIVERS_FILE"])),
     "unowned_check": "${OVERALL_UNOWNED_STATUS}",
     "unowned_count": ${UNOWNED_COUNT},
     "overall": "${OVERALL_STATUS}",
@@ -722,6 +735,7 @@ out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(summary, indent=2) + "\n")
 print(f"[attestation] Summary written to ${SUMMARY_FILE}")
 PYEOF
+rm -f "${MONO_CVE_WAIVERS_FILE}"
 
 # ── Print human-readable terminal summary ────────────────────────────────────
 echo ""
