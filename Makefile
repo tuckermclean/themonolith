@@ -277,11 +277,11 @@ CROSSDEV_CONTAINER := monolith-crossdev-build
 
 # The pinned tree: gentoo-mirror commit TREE_COMMIT, archived once as an OCI artifact (scripts/seed-tree.sh) and
 # restored by digest (scripts/sync-portage.sh). docs/tree-pin.md has rc1's evidence; docs/version-pinning.md the bump.
-TREE_COMMIT := 434a75cf8fcc9f85567a487a3bda465729a8868c
+TREE_COMMIT := 62ea306f15ec3853f001078fa019e66665d531ea
 # SPEC §6: the committer time of the pinned tree's TREE_COMMIT.
-SOURCE_DATE_EPOCH := 1796084168
-TREE_FILES := 130736
-TREE_DIGEST := sha256:94ca52123c3396e5bb9630f09c1583fba7c0d510b645e74ed80f1faee6dad569
+SOURCE_DATE_EPOCH := 1797862571
+TREE_FILES := 131952
+TREE_DIGEST := sha256:42a91c62b27bc70feacda9893eb8bf45a43124bb0a45c33b965cd21b76f69916
 TREE_REF := $(REGISTRY)/gentoo-tree
 TREE_DIR ?= output/repos/gentoo
 # Where tree-check leaves the pulled archive for tree-restore-offline.
