@@ -2,7 +2,7 @@
 
 A live CD with a modern Linux userland. Not tested on Hyper-V.
 
-ISOLINUX labels: the default is `linux`.
+ISOLINUX labels: the default is `fb800`.
 
 ## Testing
 
