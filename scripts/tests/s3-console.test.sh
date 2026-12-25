@@ -32,6 +32,8 @@ mkdir -p "$S/sys/class/graphics/fb0"
 : > "$S/dev/fb0"
 echo "S3 Trio64V2/DX" > "$S/sys/class/graphics/fb0/name"
 echo 16 > "$S/sys/class/graphics/fb0/bits_per_pixel"
+# FAKE_LOAD=8: the native driver takes over at 8bpp
+if [ "$FAKE_LOAD" = 8 ]; then echo 8 > "$S/sys/class/graphics/fb0/bits_per_pixel"; fi
 EOF
 # Reaching Xfbdev is the observation; it then exits, which ends startx.
 stub Xfbdev <<'EOF'
@@ -111,6 +113,25 @@ run_startx
 if ! loaded_s3fb && ! started_x && [ "$rc" != 0 ] && grep -q '^startx:' "$S/out"
 then ok "R06-AC-1 non-S3 without a framebuffer: no s3fb, failure reported"
 else fail "R06-AC-1 non-S3 without a framebuffer: no s3fb, failure reported $(state)"; fi
+
+# case 5: native s3fb at 8bpp is a failed takeover (st cannot allocate its
+# colours), and stays one when startx is run again with s3fb already loaded
+machine native8 5333 8901
+for run in first second; do
+    : > "$S/xfbdev.log"
+    run_startx 8
+    if [ "$rc" != 0 ] && ! started_x && grep -q '^startx:' "$S/out"
+    then ok "R06-AC-1 native s3fb at 8bpp, $run run: reported, X not started"
+    else fail "R06-AC-1 native s3fb at 8bpp, $run run: reported, X not started $(state)"; fi
+done
+
+# case 6: a 4bpp framebuffer on S3 that s3fb does not replace is not usable
+machine vga4 5333 8901
+framebuffer "VESA VGA" 4
+run_startx nofb
+if loaded_s3fb && [ "$rc" != 0 ] && ! started_x && grep -q '^startx:' "$S/out"
+then ok "R06-AC-1 S3 left on a 4bpp framebuffer: s3fb tried, reported, X not started"
+else fail "R06-AC-1 S3 left on a 4bpp framebuffer: s3fb tried, reported, X not started $(state)"; fi
 
 # ---- coldplug --------------------------------------------------------------
 # Generate /etc with build-rootfs.sh's own functions, then run rcS's coldplug

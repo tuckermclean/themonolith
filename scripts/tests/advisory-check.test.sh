@@ -126,7 +126,7 @@ else ok "AC-4 Details line is free of control bytes"; fi
 # ---- AC-5
 n=$(ls "$PKG"/*.ebuild 2>/dev/null | wc -l)
 if [ "$n" = 1 ] && [ -f "$PKG/monolith-base-0.1.0-r9.ebuild" ]; then ok "AC-5 exactly one ebuild, monolith-base-0.1.0-r9.ebuild"
-else fail "AC-5 exactly one ebuild, monolith-base-0.1.0-r9.ebuild (found:$(ls "$PKG" 2>/dev/null | grep ebuild | tr '\n' ' '))"; fi
+else fail "AC-5 exactly one ebuild, monolith-base-0.1.0-r9.ebuild (found: $(ls "$PKG" 2>/dev/null | grep ebuild | tr '\n' ' '))"; fi
 
 # ---- AC-6: dry run of `make test` (never run it: it would recurse into this test)
 lint_args() { make -n -C "$ROOT" test "$@" 2>&1 | grep 'test-lint\.sh' | head -n1; }
