@@ -2,16 +2,28 @@
 
 ## 86Box 7.0, BIOS default, 32 MiB
 
-These are integration runs with the browser experiment's Monolith 0.2.0-alpha2 CD.
-The second image uses that CD's kernel, initrd and applications, with the BIOS default
-and S3 startup changes from R06. The table identifies the two test images by content.
+The [main Build run](https://github.com/tuckermclean/themonolith/actions/runs/50773774830)
+at `339cb4b` produced the unmodified baseline (`iso-50773774830`, artifact
+17427448292). Both adapters reach a readable prompt after any mode timeout
+and show 41 through 50 intact on this image. Both enter X at **8 bpp**
+with no running `st`. The ViRGE still asks for a mode.
+
+| Main adapter | Shell | Scroll | Desktop after typing the probe |
+| --- | --- | --- | --- |
+| Trio64V2/DX | [Prompt](s3-console/trio-main-login.png) | [Rows](s3-console/trio-main-rows.png) | [No terminal](s3-console/trio-main-st.png) |
+| ViRGE | [Mode question](s3-console/virge-main-video.png) · [Prompt](s3-console/virge-main-login.png) | [Rows](s3-console/virge-main-rows.png) | [No terminal](s3-console/virge-main-st.png) |
+
+The clipping report comes from the browser experiment's 0.2.0-alpha2
+disc. The two experiment runs share its kernel, initrd and X applications.
+The R06 experiment delays native graphics until the terminal session.
 
 | Image | ISOLINUX default | SHA-256 |
 | --- | --- | --- |
+| Main ISO | `fb800` | `f43ad20c6d202c7a8712f263f4aab9e23a187589aeb62f157d9b5216588d6983` |
 | Stock experiment CD | `fb800` | `e419694ea704dac9401ef7ed6ab9c31b082ffa52be5695fbe9a111ec57890f20` |
 | R06 experiment CD | `linux` | `90f093401831e99ec1ba8baece1d7dc0ceba09ec92ba38f9f9e371258bfb873a` |
 
-The experiment CD uses commit `314c29d` and keeps the El Torito boot image. Replace the ISOLINUX
+Only the R06 experiment uses the startup files of `314c29d`. Keep the El Torito boot image. Replace the ISOLINUX
 default with `linux`, put the overlay's executable `startx` at `/usr/bin/startx`
 and install the generated `/etc/modprobe.d/s3fb.conf`. Repack the test squashfs
 with gzip level 9 and all-root ownership. This isolates display startup from
@@ -40,6 +52,5 @@ before and during the session. At login both use VGA text with no registered
 framebuffer. In X both report 16 bpp at 800×600. The Trio reports
 `0 S3 Trio64V2/DX` and the ViRGE reports `0 S3 Virge`. Both show rows 41 through 50 and the complete command response. The serial console reports an active `st` PID on each adapter.
 
-On the stock Trio the same serial probe identifies the native driver at
-8 bpp. `DISPLAY=:0 st` reports `could not allocate color 189`. Starting native graphics at 16 bpp during boot still clipped text.
-This is why the test checks scrolling before starting the desktop.
+On the alpha2 Trio, issue #157 records the native driver at
+8 bpp. `DISPLAY=:0 st` reports `could not allocate color 189`.
