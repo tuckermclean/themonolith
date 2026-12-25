@@ -130,9 +130,9 @@ log_info "Creating F1 help screen..."
 cat > "${ISO_DIR}/isolinux/f1.txt" << 'F1EOF'
 tHE m0n0LiTH -- boot label reference (F1)
 
-  linux     - Normal boot, text console, no framebuffer.
+  linux     - Normal boot, text console, no framebuffer. (default)
   fb        - Framebuffer, 1024x768.
-  fb800     - Framebuffer, 800x600. (default)
+  fb800     - Framebuffer, 800x600.
   fb640     - Framebuffer, 640x480. Safest on old/unknown hardware.
   vga       - Prompts you to pick a video mode at boot (vga=ask).
   serial    - Serial console, ttyS0 115200n8. Headless/qemu -nographic.
@@ -178,7 +178,7 @@ cat > "${ISO_DIR}/isolinux/isolinux.cfg" << EOF
 TIMEOUT 300
 
 # Default entry
-DEFAULT fb800
+DEFAULT linux
 
 # Prompt for user input
 PROMPT 1

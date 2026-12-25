@@ -6,7 +6,7 @@
 # Updated: 2026-12-01T01:24:09-00:00
 
 sys-kernel/monolith-kernel:6.12.120:0
-app-misc/monolith-base:0.1.0-r8:0
+app-misc/monolith-base:0.1.0-r9:0
 sys-apps/busybox:1.37.0:0
 app-shells/bash:5.3_p20-r1:0
 app-shells/dash:0.5.13.6:0

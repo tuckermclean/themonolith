@@ -77,14 +77,14 @@ There is no native compiler on the disc (`sys-devel/gcc` is not in the world fil
 The ISO boots by BIOS (ISOLINUX) and by 64-bit UEFI (GRUB). The `bios` mode boots it at 64 MB of RAM under
 QEMU with `-cpu 486`; the `uefi` mode boots it under OVMF.
 
-ISOLINUX labels, typed at the `boot:` prompt. The default is `fb800`. The `entry` mode
+ISOLINUX labels, typed at the `boot:` prompt. The default is `linux`, a VGA text console. The `entry` mode
 boots each label and checks that the kernel command line has the parameters shown.
 
 | Label | Kernel command line (checked by `entry`) |
 |---|---|
-| `linux` | No extra parameters |
+| `linux` | No extra parameters, the default |
 | `fb` | `quiet vga=791` (1024x768) |
-| `fb800` | `quiet vga=788` (800x600), the default |
+| `fb800` | `quiet vga=788` (800x600) |
 | `fb640` | `quiet vga=785` (640x480) |
 | `vga` | `vga=ask` |
 | `serial` | `console=ttyS0,115200n8` |
@@ -128,8 +128,9 @@ SSH: start the server with `dropbear`. The first boot creates one host key, an E
 ## Graphical environment
 
 The X stack uses bitmap fonts only: no freetype, fontconfig or Xft. `startx` starts the TinyX `Xfbdev`
-server on the framebuffer, the `dwm` window manager and an `st` terminal. Boot a framebuffer label such as
-`fb800` first. The `gui` mode runs `startx` and checks that the server and `st` run and the screen is not
+server on the framebuffer, the `dwm` window manager and an `st` terminal. On an S3 PCI card, plain `startx`
+from the default text boot loads `s3fb` at 800x600, 16 bpp; boot-time coldplug leaves that driver out. On
+other adapters boot a framebuffer label such as `fb800` first. The `gui` mode runs `startx` and checks that the server and `st` run and the screen is not
 blank. The `stele-acid2` mode renders the Acid2 page with `stele`, the document-web browser.
 
 ## Verify a release

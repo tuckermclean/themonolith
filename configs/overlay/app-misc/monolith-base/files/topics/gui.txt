@@ -1,9 +1,10 @@
 gui — the framebuffer desktop (Xfbdev + dwm + st)
 
-  Requires a GRAPHICAL /dev/fb0: boot a framebuffer label (fb / fb800) or
-  append vga=788 at the boot prompt. A plain text-mode console leaves the
-  framebuffer in VGA text mode, which the X server cannot claim ("no
-  screens").
+  Requires a GRAPHICAL /dev/fb0. The default boot is a text console. On an
+  S3 PCI card startx sets up the graphics itself. On other adapters boot a
+  framebuffer label (fb / fb800) or append vga=788 at the boot prompt: a
+  text-mode console leaves the framebuffer in VGA text mode, which the X
+  server cannot claim ("no screens").
 
       startx
 

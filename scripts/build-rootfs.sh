@@ -314,6 +314,11 @@ EOF
     # security-posture reminder (sshd present but off, root has no
     # password) that is meant to repeat deliberately, not a one-shot
     # tip. Do NOT add a once-guard to it.
+    # s3fb's takeover at coldplug clips the console on S3 cards, so keep its
+    # alias from loading; startx loads it by name.
+    mkdir -p "$ROOTFS_DIR/etc/modprobe.d"
+    echo "blacklist s3fb" > "$ROOTFS_DIR/etc/modprobe.d/s3fb.conf"
+
     mkdir -p "$ROOTFS_DIR/etc/profile.d"
     cat > "$ROOTFS_DIR/etc/profile.d/50-dropbear-hint.sh" << 'EOF'
 # Interactive-shell hint: dropbear is available but not running by default.

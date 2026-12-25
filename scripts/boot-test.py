@@ -94,7 +94,7 @@ Two important, non-obvious facts about this ISO that shape this script:
    user-mode networking.
 
 Neither ISOLINUX nor GRUB defaults to a serial-visible boot entry:
-  - isolinux.cfg: `DEFAULT fb800` (framebuffer, invisible over -nographic).
+  - isolinux.cfg: `DEFAULT linux` (VGA text, invisible over -nographic).
     We explicitly type the `serial` label (optionally with extra kernel
     params, e.g. `serial toram`) at the `boot:` prompt within the 5s timeout.
   - grub.cfg: `set default=0` (the plain entry, gfxterm-only, also
