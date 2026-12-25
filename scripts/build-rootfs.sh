@@ -300,6 +300,11 @@ fi
 [ -f /etc/profile.local ] && . /etc/profile.local
 EOF
 
+    # s3fb's takeover at coldplug clips the console on S3 cards, so keep its
+    # alias from loading; startx loads it by name.
+    mkdir -p "$ROOTFS_DIR/etc/modprobe.d"
+    echo "blacklist s3fb" > "$ROOTFS_DIR/etc/modprobe.d/s3fb.conf"
+
     # /etc/profile.d/50-dropbear-hint.sh — dropbear SSH is installed but NOT
     # started at boot (deliberate for a live ISO). Show the user, on interactive
     # login, the one command to start it if they want remote access. The ECDSA
@@ -314,11 +319,6 @@ EOF
     # security-posture reminder (sshd present but off, root has no
     # password) that is meant to repeat deliberately, not a one-shot
     # tip. Do NOT add a once-guard to it.
-    # s3fb's takeover at coldplug clips the console on S3 cards, so keep its
-    # alias from loading; startx loads it by name.
-    mkdir -p "$ROOTFS_DIR/etc/modprobe.d"
-    echo "blacklist s3fb" > "$ROOTFS_DIR/etc/modprobe.d/s3fb.conf"
-
     mkdir -p "$ROOTFS_DIR/etc/profile.d"
     cat > "$ROOTFS_DIR/etc/profile.d/50-dropbear-hint.sh" << 'EOF'
 # Interactive-shell hint: dropbear is available but not running by default.

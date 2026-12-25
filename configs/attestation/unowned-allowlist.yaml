@@ -90,6 +90,8 @@ allowlist:
 
   # ── /etc config files written by build-rootfs.sh ────────────────────────────
   # Pending proper ebuilds
+  - path: etc/modprobe.d/s3fb.conf
+    source: "build-rootfs.sh"
   - path: etc/passwd
     source: "build-rootfs.sh"
   - path: etc/group

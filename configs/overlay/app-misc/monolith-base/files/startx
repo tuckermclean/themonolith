@@ -17,11 +17,16 @@
 
 # S3 cards boot to VGA text and coldplug leaves s3fb alone (its takeover clips
 # the console), so load it here unless a usable framebuffer is already up.
-fb_depth() {
+# Usable: 8 bpp or more, except native s3fb (named "S3 ...") at 8 bpp, where st
+# cannot allocate its colours.
+fb_usable() {
 	depth=0
-	if [ -r /sys/class/graphics/fb0/bits_per_pixel ]; then
-		read -r depth < /sys/class/graphics/fb0/bits_per_pixel
-	fi
+	name=
+	[ -e /dev/fb0 ] || return 1
+	[ -r /sys/class/graphics/fb0/bits_per_pixel ] && read -r depth < /sys/class/graphics/fb0/bits_per_pixel
+	[ -r /sys/class/graphics/fb0/name ] && read -r name < /sys/class/graphics/fb0/name
+	[ "$depth" -ge 8 ] || return 1
+	case "$name" in "S3 "*) [ "$depth" -gt 8 ] ;; esac
 }
 s3=
 for dev in /sys/bus/pci/devices/*; do
@@ -30,18 +35,14 @@ for dev in /sys/bus/pci/devices/*; do
 	read -r class < "$dev/class"
 	case "$vendor $class" in "0x5333 0x03"*) s3=1 ;; esac
 done
-if [ -n "$s3" ]; then
-	fb_depth
-	if [ ! -e /dev/fb0 ] || [ "$depth" -lt 8 ]; then
-		if ! modprobe s3fb mode_option=800x600-16; then
-			echo "startx: could not load the S3 framebuffer driver (s3fb)" >&2
-			exit 1
-		fi
-		fb_depth
-		if [ -e /dev/fb0 ] && [ "$depth" -le 8 ]; then
-			echo "startx: S3 framebuffer came up at ${depth}bpp, expected 16" >&2
-			exit 1
-		fi
+if [ -n "$s3" ] && ! fb_usable; then
+	if ! modprobe s3fb mode_option=800x600-16; then
+		echo "startx: could not load the S3 framebuffer driver (s3fb)" >&2
+		exit 1
+	fi
+	if ! fb_usable; then
+		echo "startx: no usable S3 framebuffer (${depth}bpp), expected 16bpp" >&2
+		exit 1
 	fi
 fi
 
