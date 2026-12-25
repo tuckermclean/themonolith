@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | later | B03, P02, P05, R01 | none | — | M |
 
-**Owns:** the default BIOS video selection in `scripts/build-iso.sh`, S3 framebuffer coldplug policy in `scripts/build-rootfs.sh`, `configs/overlay/app-misc/monolith-base/files/startx` and its package revbump, `scripts/tests/s3-console.test.sh` and `docs/evidence/s3-console.md`.
+**Owns:** the default BIOS video selection in `scripts/build-iso.sh`, S3 framebuffer coldplug policy in `scripts/build-rootfs.sh`, `configs/overlay/app-misc/monolith-base/files/startx` and its package revbump, the corresponding pin in `configs/portage/versions.lock`, the boot instructions in `README.md`, `scripts/boot-test.py` (default label comment) and `configs/overlay/app-misc/monolith-base/files/topics/gui.txt`, `scripts/tests/s3-console.test.sh` and `docs/evidence/s3-console.md`.
 **Resolves:** #157
 **Ports from linux-live-iso-factory@b9f533b:** none. B03 and R01 supply the boot entries, coldplug and desktop launcher.
 **Study refs:** issue #157, O01's gui mode, D-revbump-on-overlay-change.
@@ -21,8 +21,8 @@ Use ISOLINUX's boot labels, Linux VGA text and framebuffer consoles, kmod's alia
 - **Baseline:** record the default boot on the unmodified main ISO before changing it. Issue #157 records clipped output and a missing terminal on the experiment CD. Record the ISO digest and outcome per card, including a passing baseline if the current image already handles a case.
 
 ## Changes from the port
-1. Give the default BIOS path a console that scrolls correctly on both cards. Handle the ViRGE firmware's rejection of VESA 0x314 before the kernel needs a reply. Keep explicit video selections available. *AC-1, AC-2.*
-2. Preserve a usable framebuffer and arrange any required native S3 mode at desktop startup. Check the actual driver and depth after coldplug. Report a failed graphics setup before starting X. A working mode may use indexed colour or true colour. Apply the overlay revision rule to launcher changes. *AC-1, AC-3, AC-4.*
+1. Give the default BIOS path a console that scrolls correctly on both cards. Handle the ViRGE firmware's rejection of VESA 0x314 before the kernel needs a reply. Keep explicit video selections available. Match the F1 reference, boot instructions and boot-test comment to the default. *AC-1, AC-2.*
+2. Preserve a usable framebuffer and arrange any required native S3 mode at desktop startup. Check the actual driver and depth after coldplug. Report a failed graphics setup before starting X. A working mode may use indexed colour or true colour. Apply the overlay revision rule to launcher changes and advance the matching lock entry. *AC-1, AC-3, AC-4.*
 
 ## Gate
 - **R06-AC-1** — The display selection retains an already usable framebuffer, prepares graphics on S3 when needed, reports a failed setup and leaves unrelated adapters alone. *Verify:* `make test-unit` runs `scripts/tests/s3-console.test.sh` with the four cases above.
